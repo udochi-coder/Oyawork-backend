@@ -1,3 +1,5 @@
+import logging
+
 from django.db import connection
 from rest_framework import mixins, status
 from rest_framework.decorators import action, api_view, permission_classes
@@ -47,7 +49,10 @@ def health(request):
         with connection.cursor() as cursor:
             cursor.execute("SELECT 1")
         db = "ok"
-    except Exception:
+    except Exception as exc:
+        # Log the real reason (bad host, wrong password, paused Supabase project...)
+        # so it shows in the Render logs instead of being swallowed.
+        logging.getLogger("oyawork.db").error("Health check: database unreachable: %s: %s", type(exc).__name__, exc)
         db = "unreachable"
     code = status.HTTP_200_OK if db == "ok" else status.HTTP_503_SERVICE_UNAVAILABLE
     return Response({"status": "ok" if db == "ok" else "degraded", "database": db}, status=code)

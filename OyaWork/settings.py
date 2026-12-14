@@ -9,7 +9,6 @@ import os
 from datetime import timedelta
 from pathlib import Path
 
-import dj_database_url
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -67,6 +66,7 @@ MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "corsheaders.middleware.CorsMiddleware",
+    "core.middleware.DatabaseUnavailableMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -98,33 +98,10 @@ WSGI_APPLICATION = "OyaWork.wsgi.application"
 # Database
 # Production: DATABASE_URL (the Supabase pooler connection string).
 # Local: DATABASE_URL, or the original DB_NAME/DB_USER/... variables, or SQLite.
-def _database_config():
-    url = os.getenv("DATABASE_URL")
-    if not url and os.getenv("DB_NAME"):
-        url = "postgres://{user}:{password}@{host}:{port}/{name}".format(
-            user=os.getenv("DB_USER", ""),
-            password=os.getenv("DB_PASSWORD", ""),
-            host=os.getenv("DB_HOST", "localhost"),
-            port=os.getenv("DB_PORT", "5432"),
-            name=os.getenv("DB_NAME"),
-        )
-    if not url:
-        url = f"sqlite:///{BASE_DIR / 'db.sqlite3'}"
-    is_postgres = url.startswith(("postgres://", "postgresql://"))
-    config = dj_database_url.parse(
-        url,
-        conn_max_age=int(os.getenv("DB_CONN_MAX_AGE", "60")),
-        conn_health_checks=True,
-        ssl_require=is_postgres and env_bool("DB_SSL_REQUIRE", not DEBUG),
-    )
-    # Supabase's transaction pooler (port 6543) does not support server-side cursors.
-    if is_postgres and env_bool("DB_USE_TRANSACTION_POOLER", ":6543" in url):
-        config["DISABLE_SERVER_SIDE_CURSORS"] = True
-        config["CONN_MAX_AGE"] = 0
-    return config
+# See OyaWork/db_config.py: it also copes with passwords that contain @ # / etc.
+from OyaWork.db_config import database_config  # noqa: E402
 
-
-DATABASES = {"default": _database_config()}
+DATABASES = {"default": database_config(BASE_DIR)}
 
 AUTH_USER_MODEL = "core.User"
 
