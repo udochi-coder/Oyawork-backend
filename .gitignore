@@ -7,3 +7,6 @@ db.sqlite3
 staticfiles/
 mediafiles/
 .idea/
+
+# local server logs
+*.log
